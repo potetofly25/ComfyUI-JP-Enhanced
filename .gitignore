@@ -29,3 +29,4 @@ uv.lock
 .testdata/
 .env
 .env.dev
+/previews/

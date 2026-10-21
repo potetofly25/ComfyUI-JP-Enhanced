@@ -39,7 +39,9 @@ class QwenImageTests(unittest.TestCase):
 
     def test_edit_keeps_reference_order_and_uses_reference_latent(self):
         translator = Mock()
-        translator.decode.side_effect = ['Change <image1> using <image2>.', 'unwanted text']
+        translator.tokenize.return_value = [[]]
+        outputs = iter(['Change <image1> using <image2>.', 'unwanted text'])
+        translator.decode.side_effect = lambda ids: '' if isinstance(ids, list) else next(outputs)
         with patch.object(q.TextEncodeQwenImage21, 'execute', return_value=io.NodeOutput('pos', 'neg', {'samples': 'reference'})) as encode, \
              patch.object(q.nodes.EmptyLatentImage, 'generate') as empty, \
              patch.object(q.nodes.KSampler, 'sample', return_value=({},)) as sample, \

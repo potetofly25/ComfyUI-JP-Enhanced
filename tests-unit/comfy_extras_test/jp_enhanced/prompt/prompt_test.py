@@ -7,6 +7,7 @@ from comfy_extras.jp_enhanced.prompt import JPEnhancedEnglishPrompt, JPSceneProm
 
 def test_translation_orders_inputs_and_preserves_generation_settings():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = "<think>internal\nreasoning</think> Keep the same face. "
     result = JPEnhancedEnglishPrompt.execute(
         clip, {"text_10": "背景", "text_2": "服装", "text_0": "人物", "text_1": "  "},
@@ -27,6 +28,7 @@ def test_translation_orders_inputs_and_preserves_generation_settings():
 def test_empty_translation_does_not_send_only_prefix_to_generation():
     for generated in ["", "<THINK>unfinished reasoning", "<think>reasoning</think>\n"]:
         clip = Mock()
+        clip.tokenize.return_value = [[]]
         clip.decode.return_value = generated
         with unittest.TestCase().assertRaisesRegex(ValueError, "英訳結果が空"):
             JPEnhancedEnglishPrompt.execute(clip, {"text_0": "人物"}, "Translate", "Quality", 768)
@@ -34,12 +36,14 @@ def test_empty_translation_does_not_send_only_prefix_to_generation():
 
 def test_blank_input_does_not_run_model():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     assert JPEnhancedEnglishPrompt.execute(clip, {"text_0": " \n"}, "Translate", "", 768).result == ("",)
     clip.tokenize.assert_not_called()
 
 
 def test_plain_translation_without_prefix():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = "A person in a park."
     assert JPEnhancedEnglishPrompt.execute(clip, {"text_0": "公園の人物"}, "Translate", "", 768).result == ("A person in a park.",)
 
@@ -53,6 +57,7 @@ def test_extension_exposes_common_node():
 
 def test_raw_tags_bypass_translation_and_keep_weight_syntax():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = "A person in a park."
     tags = r"  (sharp focus:1.2), artist_name, \(literal\)" + "\n[soft light]  "
     result = JPEnhancedEnglishPrompt.execute(clip, {"text_0": "公園の人物"}, "Translate", "Photo.", 768, tags)
@@ -76,6 +81,7 @@ def test_scene_english_keeps_weights_and_skips_blank_fields():
 
 def test_scene_japanese_preserves_field_order():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = "A person wearing a coat in a park, standing."
     result = JPScenePromptJapanese.execute("人物", "コート", "公園", "立つ", clip=clip)
     assert result.result == (clip.decode.return_value,)
@@ -86,6 +92,7 @@ def test_scene_japanese_preserves_field_order():
 def test_video_draft_protects_dialogue_and_blocks_generation():
     from comfy_execution.graph_utils import ExecutionBlocker
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = "integrated_multimodal_description: <Picture 1> waves.\noverall_soundscape: <d>[Japanese] __JP_DIALOGUE_0__</d>\nnon_diegetic_music: N/A"
     result = JPVideoPromptJapanese.execute('手を振って「こんにちは」と話す。BGMなし', clip=clip)
     assert isinstance(result.result[0], ExecutionBlocker)
@@ -96,6 +103,7 @@ def test_video_draft_protects_dialogue_and_blocks_generation():
 
 def test_video_reviewed_text_is_exact_and_does_not_run_llm():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     text = '  edited <d>[Japanese] こんにちは</d>\n'
     result = JPVideoPromptJapanese.execute('', 'Use edited prompt', text, clip=clip)
     assert result.result == (text,)
@@ -104,6 +112,7 @@ def test_video_reviewed_text_is_exact_and_does_not_run_llm():
 
 def test_video_lost_dialogue_is_rejected():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     for generated in ['truncated', 'integrated_multimodal_description: waves\noverall_soundscape: voice\nnon_diegetic_music: N/A']:
         clip.decode.return_value = generated
         with unittest.TestCase().assertRaises(ValueError):
@@ -112,6 +121,7 @@ def test_video_lost_dialogue_is_rejected():
 
 def test_video_convert_and_generate_returns_prompt_without_blocking():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = "integrated_multimodal_description: <Picture 1> waves.\noverall_soundscape: <d>[Japanese] __JP_DIALOGUE_0__</d>\nnon_diegetic_music: N/A"
     result = JPVideoPromptJapanese.execute('手を振って「こんにちは」と話す。BGMなし', mode='Convert and generate', clip=clip)
     assert isinstance(result.result[0], str)
@@ -121,6 +131,7 @@ def test_video_convert_and_generate_returns_prompt_without_blocking():
 
 def test_video_missing_headings_do_not_raise_token_limit_error():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = 'A person walks through a park.'
     result = JPVideoPromptJapanese.execute('公園を歩く', mode='Convert and generate', clip=clip).result[0]
     assert result == 'integrated_multimodal_description: A person walks through a park.\n\noverall_soundscape:\n\nnon_diegetic_music:'
@@ -128,6 +139,7 @@ def test_video_missing_headings_do_not_raise_token_limit_error():
 
 def test_video_headings_accept_case_and_full_width_colon():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = 'INTEGRATED_MULTIMODAL_DESCRIPTION： A park.\nOVERALL_SOUNDSCAPE : Wind.'
     result = JPVideoPromptJapanese.execute('公園。風の音', mode='Convert and generate', clip=clip).result[0]
     assert 'integrated_multimodal_description: A park.' in result
@@ -137,10 +149,12 @@ def test_video_headings_accept_case_and_full_width_colon():
 
 def test_video_retranslates_japanese_instructions_before_restoring_dialogue():
     clip = Mock()
-    clip.decode.side_effect = [
+    clip.tokenize.return_value = [[]]
+    outputs = iter([
         'integrated_multimodal_description: <Picture 1> のキャラが手を振る\noverall_soundscape: __JP_DIALOGUE_0__\nnon_diegetic_music: N/A',
         'integrated_multimodal_description: The character from <Picture 1> waves.\noverall_soundscape: <d>[Japanese] __JP_DIALOGUE_0__</d>\nnon_diegetic_music: N/A',
-    ]
+    ])
+    clip.decode.side_effect = lambda ids: "" if isinstance(ids, list) else next(outputs)
     result = JPVideoPromptJapanese.execute('手を振り「こんにちは」と話す', mode='Convert and generate', clip=clip).result[0]
     assert clip.generate.call_count == 2
     assert 'のキャラ' not in result
@@ -150,6 +164,7 @@ def test_video_retranslates_japanese_instructions_before_restoring_dialogue():
 
 def test_video_english_instructions_do_not_trigger_second_translation():
     clip = Mock()
+    clip.tokenize.return_value = [[]]
     clip.decode.return_value = 'integrated_multimodal_description: Waves.\noverall_soundscape: __JP_DIALOGUE_0__\nnon_diegetic_music: N/A'
     JPVideoPromptJapanese.execute('「こんにちは」', mode='Convert and generate', clip=clip)
     assert clip.generate.call_count == 1
