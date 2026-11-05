@@ -15,8 +15,8 @@ def test_translation_orders_inputs_and_preserves_generation_settings():
     )
     assert result.result == ("Clean photograph.\nKeep the same face.",)
     clip.tokenize.assert_called_once_with(
-        "Translate. /no_think\n\n人物\n服装\n背景", image=None, skip_template=False,
-        min_length=1, thinking=False, video=None, audio=None, system_prompt="",
+        "Translate. /no_think\n\n人物\n服装\n背景", image=None, images=[], skip_template=False,
+        min_length=1, thinking=False, video=None, videos=[], audio=None, audios=[], system_prompt="",
     )
     clip.generate.assert_called_once_with(
         clip.tokenize.return_value, do_sample=False, max_length=768, temperature=1.0,
